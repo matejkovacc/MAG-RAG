@@ -16,6 +16,9 @@ Default execution uses temporary local stores, word-based retrieval and quoted
 source passages. No model calls occur. Live runs require separate batch approval
 and explicit flags; all existing source, split and review checks remain active.
 
+`evaluate` runs at most 100 questions per call; use `--offset 100` for the next
+batch.
+
 Use `report --run ... --output ...` to reformat saved results without repeating
 retrieval or generation. Use `export-questions --dataset ... --corpus ... --output
 ...` for a readable question list. Review templates now include the question,
@@ -28,6 +31,8 @@ Modules:
 - `controlled_runner.py`: single-retrieval execution, persisted results and human scores.
 - `reporting.py`: plain-language report, answer list and CSV.
 - `controlled_cli.py`: current commands and compatibility aliases.
+- `office_draft.py`: redacted, unapproved drafts from exported correspondence.
+- `question_profile.py`: question length and evidence overlap per origin.
 - `faq.py`: official FAQ import and explicit lookup protocol.
 - `public_qa.py`: separately reported public-language benchmarks.
 

@@ -4,6 +4,35 @@ Choose the corpus explicitly with `--corpus`. The copied regulation candidate is
 
 The controlled evaluation runner always requires `--corpus`. It validates the dataset's corpus ID, digest and exact copied passages before creating a provider. For newly imported office cases it also checks the recorded snapshot against the active snapshot in live mode. Existing `evaluation/pilot.json`, `controlled-silver-v1.json`, `controlled-review-v1.json` and `question-variants.json` belong to the earlier `fri-student-affairs-development` corpus or derive from it. Their chunk IDs and review decisions have not been transferred to `fri-regulations`.
 
+## Drafting from exported correspondence
+
+`draft-office` turns an export into a draft of the input file below. It accepts an
+`.mbox` file, one `.eml` file, a folder of `.eml` files (export Outlook `.msg` as
+`.eml` first) or a UTF-8 CSV with `question` and `response` columns. For mail, pass
+every office or council address, or a whole domain as `@domain`:
+
+```powershell
+.venv/Scripts/python.exe -m src.evaluation draft-office --input data/private/export.mbox --office-address <office address> --corpus data/thesis/regulations/2026-09-23-ready/corpus.json --output data/private/office-draft-input-v1
+```
+
+Threads are grouped by reply headers, with subject plus student address as a
+fallback. Each thread yields the first student message and the first later office
+reply; follow-ups are counted but not drafted. Quoted history, `--` signatures,
+names after greetings and text after closings such as "Lep pozdrav" are removed.
+E-mail addresses, IBANs, 13-digit EMŠO, Slovenian phone numbers and 8-digit
+numbers (student IDs, tax numbers) become typed placeholders. Output must be under
+`data/private/` or outside the repository.
+
+The folder contains `draft-cases.json`, `intake-report.json` (redaction counts and
+mid-sentence capitalized words absent from the corpus, as possible names),
+`evidence-candidates.md/json` (top five offline lexical passages per question). The
+draft is `anonymized: false`, with `answerable` and
+`expected_status` empty and `split: "test"`, so `import-office` refuses it until a
+person has de-identified each case, chosen evidence and written the reference.
+Redaction is a heuristic aid: names in the text body, course or teacher details and
+unusual circumstances can still identify a student. `import-office` also rejects
+cases in which any of the identifier patterns above remain.
+
 ## Input
 
 Prepare a UTF-8 JSON file outside retrieval storage. The shape below uses placeholders, not example student data:

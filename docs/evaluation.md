@@ -16,6 +16,13 @@ Vsak primer hrani vprašanje, referenčni odgovor, ID-je in kopije podpornih odl
 kategorijo, težavnost, odgovorljivost, način nastanka in stanje pregleda. Nabor je
 vezan na hash korpusa; sprememba vira zahteva ponovni pregled referenc.
 
+`evaluation/regulations-silver-v1.json` vsebuje 122 sintetičnih primerov za korpus
+`fri-regulations` (formalna, neformalna in situacijska vprašanja ter 12 primerov
+brez odgovora, izven domene ali s potrebo po pojasnilu). Vprašanja ne prevzemajo
+besedila virov (povprečno prekrivanje z dokazi 0,43 proti 0,78 pri starejšem
+naboru). Vsi primeri so nepregledani; dvoumnosti virov so zbrane v
+`evaluation/regulations-silver-v1-review-notes.md`.
+
 ## Človeški pregled referenc
 
 ```powershell
@@ -42,6 +49,19 @@ Retrieval metrike so Hit Rate/Recall@1, @3 in @5, MRR ter prisotnost pričakovan
 vira. Odgovorne metrike so normaliziran Exact Match, token F1, ROUGE-L, zaznavanje
 neodgovorljivosti in pravilnost citiranih ID-jev. Ročna ocena odgovora od 1 do 5
 pokriva pravilnost, relevantnost, popolnost, utemeljenost in jezikovno jasnost.
+
+## Profil vprašanj
+
+```powershell
+.venv/Scripts/python.exe -m src.evaluation profile-questions --dataset evaluation/controlled-silver-v1.json --corpus data/thesis/development/corpus.json --output data/private/profile-controlled-silver-v1.json
+```
+
+Za vsak izvor vprašanj (dokumentno izpeljana, uradni FAQ, resnična vprašanja
+referata) izpiše dolžino vprašanj, delež odgovorljivih in prekrivanje z dokazi:
+delež vsebinskih izrazov vprašanja, ki se pojavijo v podpornih odlomkih (enaki
+petznakovni izrazi kot pri lokalnem iskanju). Visoko prekrivanje pomeni, da je
+vprašanje zapisano z besedami vira, kar olajša leksikalno iskanje. Profil je
+opisni in ne meri pravilnosti.
 
 ## Uradni FAQ in javni benchmarki
 

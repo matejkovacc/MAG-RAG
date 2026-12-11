@@ -423,3 +423,26 @@ def test_real_office_import_preserves_origin_snapshot_and_review_boundary(
     source.write_text(json.dumps(batch), encoding="utf-8")
     with pytest.raises(ValueError, match="absent from selected corpus"):
         import_office_cases(source, corpus, verification)
+
+
+def test_evaluate_offset_selects_later_batch(fixture_set, tmp_path):
+    """Batches beyond the 100-question limit are reachable without changing the cap."""
+    args = [
+        "evaluate",
+        "--dataset",
+        str(tmp_path / "dataset.json"),
+        "--corpus",
+        str(tmp_path / "corpus.json"),
+        "--allow-unreviewed",
+        "--limit",
+        "1",
+    ]
+    assert main(args + ["--offset", "1", "--output", str(tmp_path / "second")]) == 0
+    attempts = (tmp_path / "second" / "attempts.jsonl").read_text("utf-8").splitlines()
+    assert [json.loads(line)["id"] for line in attempts] == ["two"]
+    metadata = json.loads((tmp_path / "second" / "metadata.json").read_text("utf-8"))
+    assert metadata["offset"] == 1
+    for offset in ("2", "-1"):
+        with pytest.raises(SystemExit):
+            main(args + ["--offset", offset, "--output", str(tmp_path / "none")])
+    assert not (tmp_path / "none").exists()

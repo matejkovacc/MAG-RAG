@@ -10,6 +10,7 @@ from src.knowledge_base.models import PreparedCorpus
 
 from .controlled import ControlledDataset, ControlledItem, audit_dataset, passage
 from .models import corpus_digest
+from .office_draft import find_pii
 
 
 class OfficeCase(BaseModel):
@@ -82,6 +83,21 @@ def import_office_cases(
     }
     items = []
     for case in raw.cases:
+        residual = sorted(
+            {
+                kind
+                for text in (
+                    case.question,
+                    case.original_response,
+                    case.reference_answer,
+                )
+                for kind in find_pii(text)
+            }
+        )
+        if residual:
+            raise ValueError(
+                f"{case.id}: identifiers remain ({', '.join(residual)}); replace them with placeholders"
+            )
         missing = set(case.source_ids) - lookup.keys()
         if missing:
             raise ValueError(

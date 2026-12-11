@@ -58,7 +58,24 @@ def parser() -> argparse.ArgumentParser:
     office.add_argument("--corpus", type=Path, required=True)
     office.add_argument("--verification", type=Path, required=True)
     office.add_argument("--output", type=Path, required=True)
+    draft = commands.add_parser(
+        "draft-office",
+        help="Convert exported correspondence into an unapproved, redacted draft",
+    )
+    draft.add_argument(
+        "--input", type=Path, required=True, help=".mbox, .eml, folder of .eml or .csv"
+    )
+    draft.add_argument("--corpus", type=Path, required=True)
+    draft.add_argument("--output", type=Path, required=True)
+    draft.add_argument(
+        "--office-address",
+        action="append",
+        default=[],
+        help="Office/council address, or @domain; repeat for several",
+    )
+    draft.add_argument("--name", default="student-office draft")
     for name in (
+        "profile-questions",
         "validate-set",
         "review-template",
         "export-questions",
@@ -101,6 +118,12 @@ def parser() -> argparse.ArgumentParser:
                 default="all",
             )
             command.add_argument("--limit", type=int, default=5)
+            command.add_argument(
+                "--offset",
+                type=int,
+                default=0,
+                help="Skip this many eligible questions (for batches beyond --limit)",
+            )
             command.add_argument("--allow-unreviewed", action="store_true")
             command.add_argument("--allow-external-api", action="store_true")
             command.add_argument(
@@ -181,6 +204,21 @@ def main(argv=None) -> int:
         write_new(args.output, dataset.model_dump(mode="json"))
         print(f"Imported {len(dataset.items)} real cases; human review pending")
         return 0
+    if args.command == "draft-office":
+        from .office_draft import draft_office_cases
+
+        report = draft_office_cases(
+            args.input,
+            corpus,
+            args.output,
+            office=args.office_address,
+            name=args.name,
+        )
+        print(
+            f"Drafted {report['cases']} cases; redactions {report['redactions']}; "
+            f"review {args.output / 'draft-cases.json'} before import-office"
+        )
+        return 0
     if args.command == "make-questions":
         if not 1 <= args.limit <= 10000:
             cli.error("--limit must be between 1 and 10000")
@@ -224,6 +262,18 @@ def main(argv=None) -> int:
     if args.command == "validate-set":
         print(json.dumps(audit, ensure_ascii=False, indent=2))
         return 0
+    if args.command == "profile-questions":
+        from .question_profile import profile_questions, render_profile
+
+        profile = profile_questions(dataset)
+        write_new(args.output, profile)
+        markdown = render_profile(profile)
+        with args.output.with_suffix(".md").open("x", encoding="utf-8") as stream:
+            stream.write(markdown)
+        print(
+            f"Profiled {profile['overall']['n']} questions: {args.output.with_suffix('.md')}"
+        )
+        return 0
     if args.command == "review-template":
         write_new(args.output, review_template(dataset))
         return 0
@@ -240,8 +290,8 @@ def main(argv=None) -> int:
         updated = apply_reviews(dataset, read_json(args.reviews))
         write_new(args.output, updated.model_dump(mode="json"))
         return 0
-    if not 1 <= args.limit <= 100 or not 0 <= args.delay <= 60:
-        cli.error("--limit must be 1..100 and --delay 0..60 seconds")
+    if not 1 <= args.limit <= 100 or not 0 <= args.delay <= 60 or args.offset < 0:
+        cli.error("--limit must be 1..100, --offset >= 0 and --delay 0..60 seconds")
     if args.mode == "live" and not args.allow_external_api:
         cli.error(
             "Live evaluation needs explicit batch approval and --allow-external-api"
@@ -259,7 +309,7 @@ def main(argv=None) -> int:
             or question_origin(item.generation_method) == args.origin
         )
         and (args.tier == "all" or evaluation_tier(item) == args.tier)
-    ][: args.limit]
+    ][args.offset : args.offset + args.limit]
     if not items:
         cli.error(
             "No eligible questions match the selection; rejected and needs_revision are excluded"
@@ -275,6 +325,7 @@ def main(argv=None) -> int:
         "origin": args.origin,
         "reviewed_only": args.reviewed_only,
         "limit": args.limit,
+        "offset": args.offset,
         "model_version": args.model_version,
         "audit": audit,
         "excluded_review_states": ["rejected", "needs_revision"],
